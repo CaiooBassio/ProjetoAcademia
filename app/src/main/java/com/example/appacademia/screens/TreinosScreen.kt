@@ -1,5 +1,7 @@
 package com.example.appacademia.screens
 
+import com.example.appacademia.data.model.Treino
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -22,19 +24,16 @@ private val Cinza = Color(0xFF1D1F1B)
 
 @Composable
 fun TreinosScreen(
-    treinosTemporarios: List<Treino>,
+    treinos: List<Treino>,
+    rotina: RotinaState? = null,
+    onRecarregarRotina: () -> Unit = {},
+    carregando: Boolean = false,
+    erro: String? = null,
+    onRecarregarClick: () -> Unit = {},
+    onTreinoClick: (Treino) -> Unit = {},
     onVoltarClick: () -> Unit = {},
     onAdicionarTreinoClick: () -> Unit = {}
 ) {
-    val treinos = mutableListOf(
-        Treino("Treino de pernas", "Pernas", 6, "50 min"),
-        Treino("Treino de superiores", "Braços", 5, "45 min"),
-        Treino("Treino de peito", "Peito", 4, "40 min"),
-        Treino("Treino de costas", "Costas", 5, "45 min"),
-        Treino("Treino abdominal", "Abdômen", 4, "20 min")
-    )
-    treinos.addAll(treinosTemporarios)
-
     var categoriaSelecionada by remember { mutableStateOf("Todos") }
     var pesquisa by remember { mutableStateOf("") }
 
@@ -48,189 +47,219 @@ fun TreinosScreen(
                 treino.nome.contains(pesquisa, ignoreCase = true)
     }
 
-    Column(
+    LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .background(Fundo)
-            .padding(20.dp)
+            .safeDrawingPadding(),
+        contentPadding = PaddingValues(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        item {
+            Column {
+                Text(
+                    text = "GYMTRACK",
+                    color = Verde,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
-        Text(
-            text = "GYMTRACK",
-            color = Verde,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold
-        )
+                Spacer(modifier = Modifier.height(20.dp))
 
-        Spacer(modifier = Modifier.height(20.dp))
+                Text(
+                    text = "Meus treinos",
+                    color = Color.White,
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Bold
+                )
 
-        Text(
-            text = "Meus treinos",
-            color = Color.White,
-            fontSize = 28.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Text(
-            text = "Organize e acompanhe seus exercícios.",
-            color = Color.LightGray,
-            fontSize = 14.sp
-        )
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        OutlinedTextField(
-            value = pesquisa,
-            onValueChange = { pesquisa = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = {
-                Text("Buscar treino...", color = Color.Gray)
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = Verde,
-                unfocusedBorderColor = Color.DarkGray,
-                cursorColor = Verde
-            )
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Text(
-            text = "Categorias",
-            color = Color.White,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold
-        )
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            categorias.take(3).forEach { categoria ->
-                CategoriaBotao(
-                    texto = categoria,
-                    selecionada = categoriaSelecionada == categoria,
-                    onClick = { categoriaSelecionada = categoria }
+                Text(
+                    text = "Organize e acompanhe seus exercícios.",
+                    color = Color.LightGray,
+                    fontSize = 14.sp
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            categorias.drop(3).forEach { categoria ->
-                CategoriaBotao(
-                    texto = categoria,
-                    selecionada = categoriaSelecionada == categoria,
-                    onClick = { categoriaSelecionada = categoria }
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Treinos cadastrados",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
-            )
-
-            Text(
-                text = "${treinosFiltrados.size} treinos",
-                color = Verde,
-                fontSize = 13.sp
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (treinosFiltrados.isEmpty()) {
-                item {
-                    Text(
-                        text = "Nenhum treino encontrado.",
-                        color = Color.LightGray,
-                        modifier = Modifier.padding(12.dp)
-                    )
+        if (rotina != null) {
+            item {
+                if (rotina.carregando || rotina.erro != null) {
+                    Column { EstadoDaRotina(rotina, onRecarregarRotina) }
+                } else {
+                    val abrirTreinoPlanejado: ((String) -> Unit)? = if (carregando || erro != null) {
+                        null
+                    } else {
+                        { id -> treinos.firstOrNull { it.id == id }?.let(onTreinoClick) }
+                    }
+                    RotinaDaSemana(rotina, abrirTreinoPlanejado)
                 }
             }
+        }
 
-            items(treinosFiltrados) { treino ->
-                Card(
+        item {
+            Column {
+                OutlinedTextField(
+                    value = pesquisa,
+                    onValueChange = { pesquisa = it },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Cinza
+                    placeholder = {
+                        Text("Buscar treino...", color = Color.Gray)
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        focusedBorderColor = Verde,
+                        unfocusedBorderColor = Color.DarkGray,
+                        cursorColor = Verde
                     )
+                )
+
+                Spacer(modifier = Modifier.height(18.dp))
+
+                Text(
+                    text = "Categorias",
+                    color = Color.White,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp)
-                    ) {
-                        Text(
-                            text = treino.nome,
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = treino.categoria,
-                            color = Verde,
-                            fontSize = 13.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = "${treino.exercicios} exercícios  •  ${treino.duracao}",
-                            color = Color.LightGray,
-                            fontSize = 13.sp
+                    categorias.take(3).forEach { categoria ->
+                        CategoriaBotao(
+                            texto = categoria,
+                            selecionada = categoriaSelecionada == categoria,
+                            onClick = { categoriaSelecionada = categoria }
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categorias.drop(3).forEach { categoria ->
+                        CategoriaBotao(
+                            texto = categoria,
+                            selecionada = categoriaSelecionada == categoria,
+                            onClick = { categoriaSelecionada = categoria }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Treinos cadastrados",
+                        color = Color.White,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Text(
+                        text = "${treinosFiltrados.size} treinos",
+                        color = Verde,
+                        fontSize = 13.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
             }
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Button(
-            onClick = onAdicionarTreinoClick,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Verde,
-                contentColor = Fundo
-            )
-        ) {
-            Text(
-                text = "+ Adicionar treino",
-                fontWeight = FontWeight.Bold
-            )
+        if (carregando) {
+            item {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = Verde)
+                Text("Carregando treinos…", color = Color.LightGray)
+            }
+        } else if (erro != null) {
+            item {
+                Text(erro, color = Color.LightGray)
+                TextButton(onClick = onRecarregarClick) { Text("Tentar novamente", color = Verde) }
+            }
+        } else if (treinosFiltrados.isEmpty()) {
+            item {
+                Text(
+                    text = "Nenhum treino encontrado.",
+                    color = Color.LightGray,
+                    modifier = Modifier.padding(12.dp)
+                )
+            }
         }
 
-        TextButton(
-            onClick = onVoltarClick,
-            modifier = Modifier.align(Alignment.CenterHorizontally)
-        ) {
-            Text("Voltar", color = Color.LightGray)
+        items(treinosFiltrados, key = { it.id }) { treino ->
+            Card(
+                onClick = { onTreinoClick(treino) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = Cinza
+                )
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp)
+                ) {
+                    Text(
+                        text = treino.nome,
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = treino.categoria,
+                        color = Verde,
+                        fontSize = 13.sp
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "${treino.exercicios} exercícios  •  " +
+                            (treino.duracaoMinutos?.let { "$it min" } ?: "Duração indisponível"),
+                        color = Color.LightGray,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+        }
+
+        item {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Button(
+                    onClick = onAdicionarTreinoClick,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Verde,
+                        contentColor = Fundo
+                    )
+                ) {
+                    Text(
+                        text = "+ Adicionar treino",
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                TextButton(
+                    onClick = onVoltarClick
+                ) {
+                    Text("Voltar", color = Color.LightGray)
+                }
+            }
         }
     }
 }

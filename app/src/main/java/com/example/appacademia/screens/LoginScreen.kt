@@ -2,8 +2,10 @@ package com.example.appacademia.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,8 +23,10 @@ private val Branco = Color(0xFFFFFFFF)
 
 @Composable
 fun LoginScreen(
-    onLoginClick: (String, String) -> Boolean = { _, _ -> false },
-    onCadastroClick: () -> Unit = {}
+    onLoginClick: (String, String) -> Unit = { _, _ -> },
+    onCadastroClick: () -> Unit = {},
+    enviando: Boolean = false,
+    erroRemoto: String? = null
 ) {
     var email by remember { mutableStateOf("") }
     var senha by remember { mutableStateOf("") }
@@ -32,6 +36,8 @@ fun LoginScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Fundo)
+            .safeDrawingPadding()
+            .verticalScroll(rememberScrollState())
             .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -121,11 +127,12 @@ fun LoginScreen(
             )
         )
 
-        if (erro.isNotEmpty()) {
+        val mensagemDeErro = erro.ifEmpty { erroRemoto.orEmpty() }
+        if (mensagemDeErro.isNotEmpty()) {
             Spacer(modifier = Modifier.height(12.dp))
 
             Text(
-                text = erro,
+                text = mensagemDeErro,
                 color = Color(0xFFFF6B6B),
                 fontSize = 13.sp
             )
@@ -142,12 +149,11 @@ fun LoginScreen(
                     !email.contains("@") ->
                         "Digite um e-mail válido."
 
-                    !onLoginClick(email.trim(), senha) ->
-                        "Conta não encontrada ou dados incorretos."
-
                     else -> ""
                 }
+                if (erro.isEmpty()) onLoginClick(email.trim(), senha)
             },
+            enabled = !enviando,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
@@ -158,7 +164,7 @@ fun LoginScreen(
             )
         ) {
             Text(
-                text = "ENTRAR",
+                text = if (enviando) "ENTRANDO…" else "ENTRAR",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -175,7 +181,7 @@ fun LoginScreen(
                 fontSize = 13.sp
             )
 
-            TextButton(onClick = onCadastroClick) {
+            TextButton(onClick = onCadastroClick, enabled = !enviando) {
                 Text(
                     text = "Cadastre-se",
                     color = Verde,

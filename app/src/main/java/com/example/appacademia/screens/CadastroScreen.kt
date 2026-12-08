@@ -24,7 +24,10 @@ private val BrancoCadastro = Color.White
 @Composable
 fun CadastroScreen(
     onCadastrarClick: (String, String, String) -> Unit = { _, _, _ -> },
-    onLoginClick: () -> Unit = {}
+    onLoginClick: () -> Unit = {},
+    enviando: Boolean = false,
+    erroRemoto: String? = null,
+    aguardandoConfirmacao: Boolean = false
 ) {
     var nome by remember { mutableStateOf("") }
     var email by remember { mutableStateOf("") }
@@ -36,6 +39,7 @@ fun CadastroScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(FundoCadastro)
+            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -168,13 +172,23 @@ fun CadastroScreen(
             )
         )
 
-        if (erro.isNotEmpty()) {
+        val mensagemDeErro = erro.ifEmpty { erroRemoto.orEmpty() }
+        if (mensagemDeErro.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
 
             Text(
-                text = erro,
+                text = mensagemDeErro,
                 color = Color(0xFFFF6B6B),
                 fontSize = 13.sp
+            )
+        }
+
+        if (aguardandoConfirmacao) {
+            Text(
+                text = "Confira seu e-mail para confirmar a conta. Depois, toque em Entrar.",
+                color = VerdeCadastro,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(top = 10.dp)
             )
         }
 
@@ -203,6 +217,7 @@ fun CadastroScreen(
                     onCadastrarClick(nome, email, senha)
                 }
             },
+            enabled = !enviando && !aguardandoConfirmacao,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(54.dp),
@@ -213,7 +228,7 @@ fun CadastroScreen(
             )
         ) {
             Text(
-                text = "CRIAR CONTA",
+                text = if (enviando) "CRIANDO CONTA…" else "CRIAR CONTA",
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -230,7 +245,7 @@ fun CadastroScreen(
                 fontSize = 13.sp
             )
 
-            TextButton(onClick = onLoginClick) {
+            TextButton(onClick = onLoginClick, enabled = !enviando) {
                 Text(
                     text = "Entrar",
                     color = VerdeCadastro,

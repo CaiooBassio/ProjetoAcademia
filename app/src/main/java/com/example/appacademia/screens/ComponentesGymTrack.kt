@@ -16,7 +16,11 @@ import androidx.compose.ui.unit.sp
 internal val VerdeGymTrack = Color(0xFFB7F34A)
 
 @Composable
-internal fun PaginaGymTrack(titulo: String, conteudo: @Composable ColumnScope.() -> Unit) {
+internal fun PaginaGymTrack(
+    titulo: String,
+    onVoltarClick: (() -> Unit)? = null,
+    conteudo: @Composable ColumnScope.() -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -27,6 +31,11 @@ internal fun PaginaGymTrack(titulo: String, conteudo: @Composable ColumnScope.()
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text("GYMTRACK", color = VerdeGymTrack, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        if (onVoltarClick != null) {
+            TextButton(onClick = onVoltarClick) {
+                Text("Voltar", color = VerdeGymTrack)
+            }
+        }
         Text(titulo, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
         conteudo()
     }

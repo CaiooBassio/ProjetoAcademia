@@ -23,12 +23,23 @@ private val CinzaHome = Color(0xFF242620)
 fun HomeScreen(
     nomeUsuario: String = "Usuário",
     onTreinosClick: () -> Unit = {},
-    onEvolucaoClick: () -> Unit = {}
+    onEvolucaoClick: () -> Unit = {},
+    onPerfilClick: () -> Unit = {},
+    onSobreAcademiaClick: () -> Unit = {},
+    rotina: RotinaState = RotinaState(),
+    onRecarregarRotina: () -> Unit = {}
 ) {
+    val concluidos = rotina.daSemana()
+    val meta = rotina.meta
+    val hoje = rotina.hoje.dayOfWeek.value
+    val treinadosHoje = concluidos.filter { it.dia == rotina.hoje.toString() }
+    val treinosHoje = rotina.dias.filter { it.diaDaSemana == hoje }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(FundoHome)
+            .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .padding(22.dp)
     ) {
@@ -101,64 +112,73 @@ fun HomeScreen(
         Spacer(modifier = Modifier.height(12.dp))
 
         Card(
+            onClick = onTreinosClick,
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
             colors = CardDefaults.cardColors(
                 containerColor = CinzaHome
             )
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f)
+            if (rotina.carregando || rotina.erro != null) {
+                Column(Modifier.padding(20.dp)) {
+                    EstadoDaRotina(rotina, onRecarregarRotina)
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "TREINOS CONCLUÍDOS",
-                        color = Color.LightGray,
-                        fontSize = 11.sp,
-                        letterSpacing = 1.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Row(
-                        verticalAlignment = Alignment.Bottom
+                    Column(
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(
-                            text = "3",
-                            color = VerdeHome,
-                            fontSize = 38.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            text = "TREINOS CONCLUÍDOS",
+                            color = Color.LightGray,
+                            fontSize = 11.sp,
+                            letterSpacing = 1.sp
                         )
 
-                        Text(
-                            text = " / 5 treinos",
-                            color = BrancoHome,
-                            fontSize = 14.sp,
-                            modifier = Modifier.padding(
-                                start = 5.dp,
-                                bottom = 7.dp
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        Row(
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text(
+                                text = concluidos.size.toString(),
+                                color = VerdeHome,
+                                fontSize = 38.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
+
+                            if (meta != null) {
+                                Text(
+                                    text = " / $meta treinos",
+                                    color = BrancoHome,
+                                    fontSize = 14.sp,
+                                    modifier = Modifier.padding(start = 5.dp, bottom = 7.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = if (meta == null) "Meta semanal ainda não definida" else "Meta semanal",
+                            color = Color.LightGray,
+                            fontSize = 12.sp
                         )
                     }
 
-                    Text(
-                        text = "Continue mantendo o ritmo!",
-                        color = Color.LightGray,
-                        fontSize = 12.sp
-                    )
+                    if (meta != null) {
+                        val percentual = (100L * concluidos.size / meta).coerceAtMost(100L)
+                        Text(
+                            text = "$percentual%",
+                            color = VerdeHome,
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
-
-                Text(
-                    text = "60%",
-                    color = VerdeHome,
-                    fontSize = 25.sp,
-                    fontWeight = FontWeight.Bold
-                )
             }
         }
 
@@ -187,7 +207,7 @@ fun HomeScreen(
                 modifier = Modifier.padding(20.dp)
             ) {
                 Text(
-                    text = "QUARTA-FEIRA",
+                    text = DiasDaSemana[hoje - 1].uppercase(),
                     color = FundoHome,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -196,17 +216,20 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
+                val mensagemHoje = when {
+                    rotina.carregando -> "Carregando treinos…"
+                    rotina.erro != null -> "Planejamento indisponível"
+                    treinosHoje.isEmpty() -> "Nenhum treino planejado"
+                    else -> treinosHoje.joinToString("\n") { item ->
+                        val concluido = treinadosHoje.any { it.treinoId == item.treinoId }
+                        item.treino.nome + if (concluido) " • Concluído" else ""
+                    }
+                }
                 Text(
-                    text = "Treino de superiores",
+                    text = mensagemHoje,
                     color = FundoHome,
                     fontSize = 21.sp,
                     fontWeight = FontWeight.ExtraBold
-                )
-
-                Text(
-                    text = "Peito, ombros e tríceps",
-                    color = FundoHome,
-                    fontSize = 13.sp
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -241,21 +264,15 @@ fun HomeScreen(
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        val dias = listOf(
-            "SEG" to true,
-            "TER" to true,
-            "QUA" to true,
-            "QUI" to false,
-            "SEX" to false,
-            "SÁB" to false,
-            "DOM" to false
-        )
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            dias.forEach { (dia, concluido) ->
+            DiasDaSemana.forEachIndexed { indice, dia ->
+                val data = rotina.inicioSemana.plusDays(indice.toLong())
+                val carregada = !rotina.carregando && rotina.erro == null
+                val concluido = carregada && concluidos.any { it.dia == data.toString() }
+                val planejado = carregada && rotina.dias.any { it.diaDaSemana == indice + 1 }
                 Column(
                     modifier = Modifier
                         .weight(1f)
@@ -267,7 +284,7 @@ fun HomeScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = dia,
+                        text = dia.uppercase(),
                         color = if (concluido) FundoHome else BrancoHome,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold
@@ -276,7 +293,7 @@ fun HomeScreen(
                     Spacer(modifier = Modifier.height(6.dp))
 
                     Text(
-                        text = if (concluido) "✓" else "–",
+                        text = if (concluido) "✓" else if (planejado) "•" else "–",
                         color = if (concluido) FundoHome else Color.LightGray,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.Bold
@@ -307,6 +324,16 @@ fun HomeScreen(
                 text = "VER MINHA EVOLUÇÃO",
                 fontWeight = FontWeight.Bold
             )
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        TextButton(onClick = onPerfilClick, modifier = Modifier.fillMaxWidth()) {
+            Text("Meu perfil", color = VerdeHome)
+        }
+
+        TextButton(onClick = onSobreAcademiaClick, modifier = Modifier.fillMaxWidth()) {
+            Text("Sobre a academia", color = VerdeHome)
         }
 
         Spacer(modifier = Modifier.height(20.dp))
